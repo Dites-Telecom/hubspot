@@ -1,0 +1,15 @@
+ModuleHubSpotDesc=Intégration et synchronisation avec HubSpot
+HubSpotSetup = Configuration HubSpot
+HubSpotSetupPage = Page de configuration de l'intégration HubSpot
+HUBSPOT_SYNCKEY=Token d'accès Hubspot pour la synchronisation
+
+HUBSPOT_SYNC_CONTACTS=Synchronisation des contacts
+HUBSPOT_SYNC_COMPANIES=Synchronisation des tiers
+HUBSPOT_SYNC_PRODUCTS=Synchronisation des produits
+
+DISABLED=Désactivé
+FROM_DOLIBARR_TO_HUBSPOT=Vers Hubspot
+FROM_HUBSPOT_TO_DOLIBARR=Vers Dolibarr
+BIDIRECTIONAL=Bidirectionnel
+
+Synced=Synchronisé avec succès

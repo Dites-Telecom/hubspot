@@ -1,0 +1,52 @@
+# Translation file
+
+#
+# Generic
+#
+
+# Module label 'ModuleHubSpotName'
+ModuleHubSpotName = HubSpot
+# Module description 'ModuleHubSpotDesc'
+ModuleHubSpotDesc = HubSpot description
+
+#
+# Admin page
+#
+HubSpotSetup = HubSpot setup
+Settings = Settings
+HubSpotSetupPage = HubSpot setup page
+NewSection=New section
+HUBSPOT_MYPARAM1 = My param 1
+HUBSPOT_MYPARAM1Tooltip = My param 1 tooltip
+HUBSPOT_MYPARAM2=My param 2
+HUBSPOT_MYPARAM2Tooltip=My param 2 tooltip
+
+HUBSPOT_SYNCKEY=App sync token from hubspot
+HUBSPOT_SYNC_CONTACTS=Contact sync
+HUBSPOT_SYNC_COMPANIES=Companies sync
+HUBSPOT_SYNC_PRODUCTS=Products sync
+
+DISABLED=Disabled
+FROM_DOLIBARR_TO_HUBSPOT=From dolibarr to hubspot
+FROM_HUBSPOT_TO_DOLIBARR=From hubspot to Dolibarr
+BIDIRECTIONAL=Bidirectional
+
+Synced=Successful synced
+#
+# About page
+#
+About = About
+HubSpotAbout = About HubSpot
+HubSpotAboutPage = HubSpot about page
+
+#
+# Sample page
+#
+HubSpotArea = Home HubSpot
+MyPageName = My page name
+
+#
+# Sample widget
+#
+MyWidget = My widget
+MyWidgetDescription = My widget description
