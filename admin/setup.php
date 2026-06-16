@@ -170,6 +170,11 @@ if ($action === 'sync_to_hubspot') {
 	if (!$isConnected) {
 		setEventMessages($langs->trans('HubSpotNotConnected'), null, 'errors');
 	} else {
+		// Prevent HubSpot triggers from firing in cascade during manual sync
+		if (!defined('HUBSPOT_WEBHOOK_PROCESSING')) {
+			define('HUBSPOT_WEBHOOK_PROCESSING', 1);
+		}
+
 		$hubspotApi = new HubspotApi($db, $conf);
 
 		$contactsCreated  = 0;

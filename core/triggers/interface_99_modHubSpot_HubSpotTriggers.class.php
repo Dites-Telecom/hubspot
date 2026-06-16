@@ -30,18 +30,13 @@ require_once DOL_DOCUMENT_ROOT.'/core/triggers/dolibarrtriggers.class.php';
 class InterfaceHubSpotTriggers extends DolibarrTriggers
 {
 	/**
-	 * @var DoliDB Database handler
-	 */
-	protected $db;
-
-	/**
 	 * Constructor
 	 *
 	 * @param DoliDB $db Database handler
 	 */
 	public function __construct($db)
 	{
-		$this->db = $db;
+		parent::__construct($db);
 
 		$this->name        = preg_replace('/^Interface/i', '', get_class($this));
 		$this->family      = 'interface';

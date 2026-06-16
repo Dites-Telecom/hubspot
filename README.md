@@ -91,6 +91,8 @@ When creating or configuring your HubSpot OAuth application, you must authorize 
 | `crm.objects.companies.write` | Create and update companies in HubSpot |
 | `crm.objects.products.read` | Read products from HubSpot |
 | `crm.objects.products.write` | Create and update products in HubSpot |
+| `crm.objects.deals.read` | Read deals from HubSpot |
+| `crm.objects.deals.write` | Create and update deals in HubSpot |
 
 #### Webhook Subscriptions
 

@@ -106,6 +106,8 @@ if (empty($code) && empty($error)) {
 		'crm.objects.companies.write',
 		'crm.objects.products.read',
 		'crm.objects.products.write',
+		'crm.objects.deals.read',
+		'crm.objects.deals.write',
 	));
 
 	$params = array(
