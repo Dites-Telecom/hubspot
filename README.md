@@ -75,6 +75,70 @@ git clone git@github.com:gitlogin/hubspot.git hubspot
 
 -->
 
+### HubSpot Application Setup
+
+Before configuring the module in Dolibarr, you must set up a HubSpot application in your [HubSpot developer account](https://developers.hubspot.com/).
+
+#### OAuth Scopes
+
+When creating or configuring your HubSpot OAuth application, you must authorize the following scopes:
+
+| Scope | Purpose |
+|-------|---------|
+| `crm.objects.contacts.read` | Read contacts from HubSpot |
+| `crm.objects.contacts.write` | Create and update contacts in HubSpot |
+| `crm.objects.companies.read` | Read companies from HubSpot |
+| `crm.objects.companies.write` | Create and update companies in HubSpot |
+| `crm.objects.products.read` | Read products from HubSpot |
+| `crm.objects.products.write` | Create and update products in HubSpot |
+
+#### Webhook Subscriptions
+
+In the **Webhooks** section of your HubSpot application, you must create subscriptions for the following event types. The webhook target URL must be set to:
+
+```
+https://your-dolibarr-instance.example.com/custom/hubspot/hubspot_webhook_handler.php
+```
+
+The following subscriptions must be enabled:
+
+**Contacts**
+- `contact.creation`
+- `contact.propertyChange`
+- `contact.deletion`
+
+**Companies**
+- `company.creation`
+- `company.propertyChange`
+- `company.deletion`
+
+**Products**
+- `product.creation`
+- `product.propertyChange`
+- `product.deletion`
+
+**Deals** (synchronized as Projects in Dolibarr)
+- `deal.creation`
+- `deal.propertyChange`
+- `deal.deletion`
+
+**Meetings** (synchronized as agenda events in Dolibarr)
+- `meeting.creation`
+- `meeting.propertyChange`
+- `meeting.deletion`
+
+**Calls** (synchronized as phone call events in Dolibarr)
+- `call.creation`
+- `call.propertyChange`
+- `call.deletion`
+
+**Emails** (synchronized as email events in Dolibarr)
+- `email.creation`
+- `email.propertyChange`
+- `email.deletion`
+
+> **Note:** The webhook signature is validated using the `X-HubSpot-Signature` header (HMAC-SHA256 of `clientSecret + requestBody`). Make sure to copy your HubSpot application's **Client Secret** into the module configuration in Dolibarr.
+
 ### Final steps
 
 Using your browser:
@@ -82,6 +146,8 @@ Using your browser:
   - Log into Dolibarr as a super-administrator
   - Go to "Setup"> "Modules"
   - You should now be able to find and enable the module
+  - Go to the module configuration page and fill in your HubSpot **Client ID** and **Client Secret**
+  - Click the **Connect with HubSpot** button to authorize the OAuth connection
 
 
 

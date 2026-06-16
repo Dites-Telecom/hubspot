@@ -1,15 +1,85 @@
-ModuleHubSpotDesc=Intégration et synchronisation avec HubSpot
+ModuleHubSpotName = HubSpot
+ModuleHubSpotDesc = Intégration et synchronisation CRM avec HubSpot
+
+#
+# Admin page
+#
 HubSpotSetup = Configuration HubSpot
-HubSpotSetupPage = Page de configuration de l'intégration HubSpot
-HUBSPOT_SYNCKEY=Token d'accès Hubspot pour la synchronisation
+Settings = Paramètres
+HubSpotSetupPage = Page de configuration de la synchronisation bidirectionnelle avec HubSpot
 
-HUBSPOT_SYNC_CONTACTS=Synchronisation des contacts
-HUBSPOT_SYNC_COMPANIES=Synchronisation des tiers
-HUBSPOT_SYNC_PRODUCTS=Synchronisation des produits
+# Section credentials
+HubSpotApp = Configuration de votre application HubSpot
+Parameter = Paramètre
+Value = Valeur
+HUBSPOT_CLIENTID = ID du client
+HUBSPOT_CLIENTIDTooltip = Pour créer votre application HubSpot, allez sur https://developers.hubspot.com/
+HUBSPOT_CLIENTIDPlaceholder = Votre Client ID HubSpot
+HUBSPOT_CLIENTSECRET = Secret du client
+HUBSPOT_CLIENTSECRETPlaceholder = Votre Client Secret HubSpot
+HubSpotRedirectUri = URL de redirection OAuth
+HubSpotRedirectUriHelp = Copiez cette URL dans la configuration de votre application HubSpot (champ Redirect URL)
+HubSpotWebhookUrl = URL du webhook HubSpot
+HubSpotWebhookUrlHelp = Enregistrez cette URL comme URL cible dans les paramètres webhook de votre application HubSpot (Developer Portal → App → Webhooks)
 
-DISABLED=Désactivé
-FROM_DOLIBARR_TO_HUBSPOT=Vers Hubspot
-FROM_HUBSPOT_TO_DOLIBARR=Vers Dolibarr
-BIDIRECTIONAL=Bidirectionnel
+# Section connection
+HubSpotConnection = Connexion OAuth
+Status = Statut
+Action = Action
+Connected = Connecté
+NotConnected = Non connecté
+HubSpotConnected = Connecté à HubSpot
+HubSpotNotConnected = Non connecté à HubSpot
+HubSpotConnect = Se connecter à HubSpot
+HubSpotDisconnect = Se déconnecter
+HubSpotDisconnected = Déconnecté de HubSpot avec succès
+HubSpotSaveCredentialsFirst = Veuillez d'abord sauvegarder le Client ID et le Client Secret
+HubSpotApiError = Erreur API HubSpot
 
-Synced=Synchronisé avec succès
+# Section sync settings
+HubSpotSyncSettings = Configuration des synchronisations
+HUBSPOT_SYNC_CONTACTS = Synchronisation des contacts
+HUBSPOT_SYNC_COMPANIES = Synchronisation des tiers
+HUBSPOT_SYNC_PRODUCTS = Synchronisation des produits
+HUBSPOT_SYNC_PROJECTS = Synchronisation des projets ↔ transactions HubSpot
+HUBSPOT_SYNCPROJECTSTooltip = Synchronise les projets Dolibarr avec les transactions (deals) HubSpot. Sens configurable : vers HubSpot, vers Dolibarr, ou bidirectionnel.
+HUBSPOT_SYNC_ACTIVITIES = Synchronisation des activités/événements ↔ meetings HubSpot
+HUBSPOT_SYNCACTIVITIESTooltip = Synchronise les événements de l'agenda Dolibarr (ActionComm) avec les meetings HubSpot. Sens configurable : vers HubSpot, vers Dolibarr, ou bidirectionnel.
+HUBSPOT_SYNCKEY = Token de signature des webhooks HubSpot
+HUBSPOT_SYNCKEYTooltip = Clé secrète utilisée pour valider les signatures des webhooks entrants. Utilisez la valeur définie dans votre app HubSpot (Developer Portal → App → Webhooks → Secret).
+
+DISABLED = Désactivé
+FROM_DOLIBARR_TO_HUBSPOT = Vers HubSpot
+FROM_HUBSPOT_TO_DOLIBARR = Vers Dolibarr
+BIDIRECTIONAL = Bidirectionnel
+
+# Section manual sync
+HubSpotManualSync = Synchronisation manuelle
+HubSpotManualSyncDesc = Déclenche une synchronisation complète de tous les objets Dolibarr vers HubSpot selon les directions configurées ci-dessus.
+HubSpotManualSyncButton = Lancer la synchronisation
+HubSpotManualSyncContactsResult = Contacts : %s créé(s), %s mis à jour, %s erreur(s)
+HubSpotManualSyncCompaniesResult = Tiers : %s créé(s), %s mis à jour, %s erreur(s)
+HubSpotManualSyncProductsResult = Produits : %s créé(s), %s mis à jour, %s erreur(s)
+HubSpotManualSyncProjectsResult = Projets/Transactions : %s créé(s), %s mis à jour, %s erreur(s)
+HubSpotSyncSuccess = Synchronisation terminée avec succès
+HubSpotSyncPartial = Synchronisation partielle. Consultez les logs pour plus de détails.
+HubSpotSyncErrorContacts = Erreur lors de la récupération des contacts HubSpot
+HubSpotSyncErrorCompanies = Erreur lors de la récupération des entreprises HubSpot
+HubSpotSyncErrorDeals = Erreur lors de la récupération des transactions HubSpot
+
+# OAuth messages
+HubSpotOAuthError = Erreur d'autorisation HubSpot
+HubSpotOAuthStateMismatch = Erreur de sécurité : le paramètre state ne correspond pas. Veuillez réessayer.
+HubSpotOAuthTokenError = Impossible d'obtenir le token d'accès
+HubSpotOAuthSuccess = Connexion à HubSpot réussie ! Le token a été sauvegardé.
+HubSpotClientIdMissing = L'ID du client HubSpot est requis
+HubSpotClientSecretMissing = Le Secret du client HubSpot est requis
+
+#
+# About page
+#
+About = À propos
+HubSpotAbout = À propos de HubSpot
+HubSpotAboutPage = Page à propos du module HubSpot
+
+Synced = Synchronisé avec succès

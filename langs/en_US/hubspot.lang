@@ -1,52 +1,85 @@
-# Translation file
-
-#
-# Generic
-#
-
-# Module label 'ModuleHubSpotName'
 ModuleHubSpotName = HubSpot
-# Module description 'ModuleHubSpotDesc'
-ModuleHubSpotDesc = HubSpot description
+ModuleHubSpotDesc = CRM integration and synchronization with HubSpot
 
 #
 # Admin page
 #
-HubSpotSetup = HubSpot setup
+HubSpotSetup = HubSpot Configuration
 Settings = Settings
-HubSpotSetupPage = HubSpot setup page
-NewSection=New section
-HUBSPOT_MYPARAM1 = My param 1
-HUBSPOT_MYPARAM1Tooltip = My param 1 tooltip
-HUBSPOT_MYPARAM2=My param 2
-HUBSPOT_MYPARAM2Tooltip=My param 2 tooltip
+HubSpotSetupPage = Configuration page for bidirectional synchronization with HubSpot
 
-HUBSPOT_SYNCKEY=App sync token from hubspot
-HUBSPOT_SYNC_CONTACTS=Contact sync
-HUBSPOT_SYNC_COMPANIES=Companies sync
-HUBSPOT_SYNC_PRODUCTS=Products sync
+# Section credentials
+HubSpotApp = HubSpot Application Settings
+Parameter = Parameter
+Value = Value
+HUBSPOT_CLIENTID = Client ID
+HUBSPOT_CLIENTIDTooltip = To create your HubSpot application, go to https://developers.hubspot.com/
+HUBSPOT_CLIENTIDPlaceholder = Your HubSpot Client ID
+HUBSPOT_CLIENTSECRET = Client Secret
+HUBSPOT_CLIENTSECRETPlaceholder = Your HubSpot Client Secret
+HubSpotRedirectUri = OAuth Redirect URL
+HubSpotRedirectUriHelp = Copy this URL into your HubSpot application settings (Redirect URL field)
+HubSpotWebhookUrl = HubSpot Webhook URL
+HubSpotWebhookUrlHelp = Register this URL as the target URL in your HubSpot app webhook settings (Developer Portal → App → Webhooks)
 
-DISABLED=Disabled
-FROM_DOLIBARR_TO_HUBSPOT=From dolibarr to hubspot
-FROM_HUBSPOT_TO_DOLIBARR=From hubspot to Dolibarr
-BIDIRECTIONAL=Bidirectional
+# Section connection
+HubSpotConnection = OAuth Connection
+Status = Status
+Action = Action
+Connected = Connected
+NotConnected = Not connected
+HubSpotConnected = Connected to HubSpot
+HubSpotNotConnected = Not connected to HubSpot
+HubSpotConnect = Connect to HubSpot
+HubSpotDisconnect = Disconnect
+HubSpotDisconnected = Successfully disconnected from HubSpot
+HubSpotSaveCredentialsFirst = Please save the Client ID and Client Secret first
+HubSpotApiError = HubSpot API error
 
-Synced=Successful synced
+# Section sync settings
+HubSpotSyncSettings = Synchronization Settings
+HUBSPOT_SYNC_CONTACTS = Contacts synchronization
+HUBSPOT_SYNC_COMPANIES = Third parties synchronization
+HUBSPOT_SYNC_PRODUCTS = Products synchronization
+HUBSPOT_SYNC_PROJECTS = Projects ↔ HubSpot deals synchronization
+HUBSPOT_SYNCPROJECTSTooltip = Synchronizes Dolibarr projects with HubSpot deals. Direction is configurable: to HubSpot, to Dolibarr, or bidirectional.
+HUBSPOT_SYNC_ACTIVITIES = Activities/events ↔ HubSpot meetings synchronization
+HUBSPOT_SYNCACTIVITIESTooltip = Synchronizes Dolibarr agenda events (ActionComm) with HubSpot meetings. Direction is configurable: to HubSpot, to Dolibarr, or bidirectional.
+HUBSPOT_SYNCKEY = HubSpot webhook signature token
+HUBSPOT_SYNCKEYTooltip = Secret key used to validate incoming webhook signatures. Use the value defined in your HubSpot app (Developer Portal → App → Webhooks → Secret).
+
+DISABLED = Disabled
+FROM_DOLIBARR_TO_HUBSPOT = To HubSpot
+FROM_HUBSPOT_TO_DOLIBARR = To Dolibarr
+BIDIRECTIONAL = Bidirectional
+
+# Section manual sync
+HubSpotManualSync = Manual Synchronization
+HubSpotManualSyncDesc = Triggers a full synchronization of all Dolibarr objects to HubSpot according to the directions configured above.
+HubSpotManualSyncButton = Run synchronization
+HubSpotManualSyncContactsResult = Contacts: %s created, %s updated, %s error(s)
+HubSpotManualSyncCompaniesResult = Third parties: %s created, %s updated, %s error(s)
+HubSpotManualSyncProductsResult = Products: %s created, %s updated, %s error(s)
+HubSpotManualSyncProjectsResult = Projects/Deals: %s created, %s updated, %s error(s)
+HubSpotSyncSuccess = Synchronization completed successfully
+HubSpotSyncPartial = Partial synchronization. Check logs for more details.
+HubSpotSyncErrorContacts = Error retrieving contacts from HubSpot
+HubSpotSyncErrorCompanies = Error retrieving companies from HubSpot
+HubSpotSyncErrorDeals = Error retrieving deals from HubSpot
+
+# OAuth messages
+HubSpotOAuthError = HubSpot authorization error
+HubSpotOAuthStateMismatch = Security error: state parameter mismatch. Please try again.
+HubSpotOAuthTokenError = Unable to obtain access token
+HubSpotOAuthSuccess = Successfully connected to HubSpot! Token has been saved.
+HubSpotClientIdMissing = HubSpot Client ID is required
+HubSpotClientSecretMissing = HubSpot Client Secret is required
+
 #
 # About page
 #
 About = About
 HubSpotAbout = About HubSpot
-HubSpotAboutPage = HubSpot about page
+HubSpotAboutPage = About page for the HubSpot module
 
-#
-# Sample page
-#
-HubSpotArea = Home HubSpot
-MyPageName = My page name
-
-#
-# Sample widget
-#
-MyWidget = My widget
-MyWidgetDescription = My widget description
+Synced = Successfully synced

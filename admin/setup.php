@@ -1,7 +1,7 @@
 <?php
 /* Copyright (C) 2004-2017  Laurent Destailleur     <eldy@users.sourceforge.net>
  * Copyright (C) 2024       Frédéric France         <frederic.france@free.fr>
- * Copyright (C) 2025		SuperAdmin					<bonnet@dites.team>
+ * Copyright (C) 2026		SuperAdmin					<bonnet@dites.team>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,26 +25,23 @@
 
 // Load Dolibarr environment
 $res = 0;
-// Try main.inc.php into web root known defined into CONTEXT_DOCUMENT_ROOT (not always defined)
 if (!$res && !empty($_SERVER["CONTEXT_DOCUMENT_ROOT"])) {
-	$res = @include $_SERVER["CONTEXT_DOCUMENT_ROOT"] . "/main.inc.php";
+	$res = @include str_replace("..", "", $_SERVER["CONTEXT_DOCUMENT_ROOT"])."/main.inc.php";
 }
-// Try main.inc.php into web root detected using web root calculated from SCRIPT_FILENAME
-$tmp = empty($_SERVER['SCRIPT_FILENAME']) ? '' : $_SERVER['SCRIPT_FILENAME'];
+$tmp  = empty($_SERVER['SCRIPT_FILENAME']) ? '' : $_SERVER['SCRIPT_FILENAME'];
 $tmp2 = realpath(__FILE__);
-$i = strlen($tmp) - 1;
-$j = strlen($tmp2) - 1;
+$i    = strlen($tmp) - 1;
+$j    = strlen($tmp2) - 1;
 while ($i > 0 && $j > 0 && isset($tmp[$i]) && isset($tmp2[$j]) && $tmp[$i] == $tmp2[$j]) {
 	$i--;
 	$j--;
 }
-if (!$res && $i > 0 && file_exists(substr($tmp, 0, ($i + 1)) . "/main.inc.php")) {
-	$res = @include substr($tmp, 0, ($i + 1)) . "/main.inc.php";
+if (!$res && $i > 0 && file_exists(substr($tmp, 0, ($i + 1))."/main.inc.php")) {
+	$res = @include substr($tmp, 0, ($i + 1))."/main.inc.php";
 }
-if (!$res && $i > 0 && file_exists(dirname(substr($tmp, 0, ($i + 1))) . "/main.inc.php")) {
-	$res = @include dirname(substr($tmp, 0, ($i + 1))) . "/main.inc.php";
+if (!$res && $i > 0 && file_exists(dirname(substr($tmp, 0, ($i + 1)))."/main.inc.php")) {
+	$res = @include dirname(substr($tmp, 0, ($i + 1)))."/main.inc.php";
 }
-// Try main.inc.php using relative path
 if (!$res && file_exists("../../main.inc.php")) {
 	$res = @include "../../main.inc.php";
 }
@@ -56,270 +53,576 @@ if (!$res) {
 }
 
 // Libraries
-require_once DOL_DOCUMENT_ROOT . "/core/lib/admin.lib.php";
+require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 require_once '../lib/hubspot.lib.php';
-//require_once "../class/myclass.class.php";
+dol_include_once('/hubspot/class/HubspotApi.class.php');
 
 /**
- * @var Conf $conf
- * @var DoliDB $db
+ * @var Conf        $conf
+ * @var DoliDB      $db
  * @var HookManager $hookmanager
- * @var Translate $langs
- * @var User $user
+ * @var Translate   $langs
+ * @var User        $user
  */
 
 // Translations
-$langs->loadLangs(array("admin", "hubspot@hubspot"));
+$langs->loadLangs(array('admin', 'hubspot@hubspot'));
 
-// Initialize a technical object to manage hooks of page. Note that conf->hooks_modules contains an array of hook context
-/** @var HookManager $hookmanager */
+// Initialize hooks
 $hookmanager->initHooks(array('hubspotsetup', 'globalsetup'));
 
 // Parameters
-$action = GETPOST('action', 'aZ09');
+$action     = GETPOST('action', 'aZ09');
 $backtopage = GETPOST('backtopage', 'alpha');
-$modulepart = GETPOST('modulepart', 'aZ09');	// Used by actions_setmoduleoptions.inc.php
-
-$value = GETPOST('value', 'alpha');
-$label = GETPOST('label', 'alpha');
-$scandir = GETPOST('scan_dir', 'alpha');
-$type = 'myobject';
 
 $error = 0;
-$setupnotempty = 0;
 
 // Access control
 if (!$user->admin) {
 	accessforbidden();
 }
 
+// Build OAuth callback URL and webhook URL
+global $dolibarr_main_url_root;
+$urlwithouturlroot = preg_replace('/'.preg_quote(DOL_URL_ROOT, '/').'$/i', '', trim($dolibarr_main_url_root));
+$urlwithroot       = $urlwithouturlroot.DOL_URL_ROOT;
+$oauthCallbackUrl  = $urlwithroot.'/custom/hubspot/core/oauth/hubspot_oauthcallback.php';
+$webhookUrl        = $urlwithroot.'/custom/hubspot/hubspot_webhook_handler.php';
 
-// Set this to 1 to use the factory to manage constants. Warning, the generated module will be compatible with version v15+ only
-$useFormSetup = 1;
-
-if (!class_exists('FormSetup')) {
-	require_once DOL_DOCUMENT_ROOT . '/core/class/html.formsetup.class.php';
-}
-$formSetup = new FormSetup($db);
-
-// Access control
-if (!$user->admin) {
-	accessforbidden();
-}
-
-
-// Enter here all parameters in your setup page
-
-// Setup conf for selection of an URL
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM1');
-// $item->fieldAttr['placeholder'] = (empty($_SERVER['HTTPS']) ? 'http://' : 'https://') . $_SERVER['HTTP_HOST'];
-// $item->cssClass = 'minwidth500';
-
-// Setup conf for selection of a simple string input
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM2');
-// $item->defaultFieldValue = 'default value';
-// $item->fieldAttr['placeholder'] = 'A placeholder here';
-
-// Setup conf for selection of a simple textarea input but we replace the text of field title
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM3');
-// $item->nameText = $item->getNameText().' more html text ';
-
-// Setup conf for a selection of a Thirdparty
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM4');
-// $item->setAsThirdpartyType();
-
-// Setup conf for a selection of a boolean
-// $formSetup->newItem('HUBSPOT_MYPARAM5')->setAsYesNo();
-
-// Setup conf for a selection of an Email template of type thirdparty
-// $formSetup->newItem('HUBSPOT_MYPARAM6')->setAsEmailTemplate('thirdparty');
-
-// Setup conf for a selection of a secured key
-$formSetup->newItem('HUBSPOT_SYNCKEY')->setAsSecureKey();
-
-// Setup conf for a selection of a Product
-// $formSetup->newItem('HUBSPOT_MYPARAM8')->setAsProduct();
-
-// Add a title for a new section
-// $formSetup->newItem('NewSection')->setAsTitle();
-
-$TField = array(
-	'0' => $langs->trans('DISABLED'),
-	'tohubspot' => $langs->trans('FROM_DOLIBARR_TO_HUBSPOT'),
-	'todolibarr' => $langs->trans('FROM_HUBSPOT_TO_DOLIBARR'),
-	'bidirectional' => $langs->trans('BIDIRECTIONAL'),
-);
-
-// Setup conf for a simple combo list
-$formSetup->newItem('HUBSPOT_SYNC_CONTACTS')->setAsSelect($TField);
-$formSetup->newItem('HUBSPOT_SYNC_COMPANIES')->setAsSelect($TField);
-$formSetup->newItem('HUBSPOT_SYNC_PRODUCTS')->setAsSelect($TField);
-
-// Setup conf for a multiselect combo list
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM10');
-// $item->setAsMultiSelect($TField);
-// $item->helpText = $langs->transnoentities('HUBSPOT_MYPARAM10');
-
-// Setup conf for a category selection
-// $formSetup->newItem('HUBSPOT_CATEGORY_ID_XXX')->setAsCategory('product');
-
-// Setup conf HUBSPOT_MYPARAM10
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM10');
-// $item->setAsColor();
-// $item->defaultFieldValue = '#FF0000';
-//$item->fieldValue = '';
-//$item->fieldAttr = array() ; // fields attribute only for compatible fields like input text
-//$item->fieldOverride = false; // set this var to override field output will override $fieldInputOverride and $fieldOutputOverride too
-//$item->fieldInputOverride = false; // set this var to override field input
-//$item->fieldOutputOverride = false; // set this var to override field output
-
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM11')->setAsHtml();
-// $item->nameText = $item->getNameText() . ' more html text ';
-// $item->fieldInputOverride = '';
-// $item->helpText = $langs->transnoentities('HelpMessage');
-// $item->cssClass = 'minwidth500';
-
-// $item = $formSetup->newItem('HUBSPOT_MYPARAM12');
-// $item->fieldOverride = "Value forced, can't be modified";
-// $item->cssClass = 'minwidth500';
-
-//$item = $formSetup->newItem('HUBSPOT_MYPARAM13')->setAsDate();	// Not yet implemented
-
-// End of definition of parameters
-
-
-$setupnotempty += count($formSetup->items);
-
-
-$dirmodels = array_merge(array('/'), (array) $conf->modules_parts['models']);
-
-$moduledir = 'hubspot';
-$myTmpObjects = array();
-// TODO Scan list of objects to fill this array
-$myTmpObjects['myobject'] = array('label' => 'MyObject', 'includerefgeneration' => 0, 'includedocgeneration' => 0, 'class' => 'MyObject');
-
-$tmpobjectkey = GETPOST('object', 'aZ09');
-if ($tmpobjectkey && !array_key_exists($tmpobjectkey, $myTmpObjects)) {
-	accessforbidden('Bad value for object. Hack attempt ?');
-}
-
+// Early connection check
+$isConnected = !empty(getDolGlobalString('HUBSPOT_REFRESH_TOKEN'));
 
 /*
  * Actions
  */
 
-// For retrocompatibility Dolibarr < 15.0
-if (versioncompare(explode('.', DOL_VERSION), array(15)) < 0 && $action == 'update' && !empty($user->admin)) {
-	$formSetup->saveConfFromPost();
-}
+if ($action === 'save_credentials') {
+	$clientId     = GETPOST('HUBSPOT_CLIENTID', 'alpha');
+	$clientSecret = GETPOST('HUBSPOT_CLIENTSECRET', 'alpha');
 
-include DOL_DOCUMENT_ROOT . '/core/actions_setmoduleoptions.inc.php';
-
-if ($action == 'updateMask') {
-	$maskconst = GETPOST('maskconst', 'aZ09');
-	$maskvalue = GETPOST('maskvalue', 'alpha');
-
-	if ($maskconst && preg_match('/_MASK$/', $maskconst)) {
-		$res = dolibarr_set_const($db, $maskconst, $maskvalue, 'chaine', 0, '', $conf->entity);
-		if (!($res > 0)) {
-			$error++;
-		}
+	if (empty($clientId)) {
+		setEventMessages($langs->trans('HubSpotClientIdMissing'), null, 'errors');
+		$error++;
+	}
+	if (empty($clientSecret)) {
+		setEventMessages($langs->trans('HubSpotClientSecretMissing'), null, 'errors');
+		$error++;
 	}
 
 	if (!$error) {
-		setEventMessages($langs->trans("SetupSaved"), null, 'mesgs');
-	} else {
-		setEventMessages($langs->trans("Error"), null, 'errors');
+		dolibarr_set_const($db, 'HUBSPOT_CLIENTID', $clientId, 'chaine', 0, '', $conf->entity);
+		dolibarr_set_const($db, 'HUBSPOT_CLIENTSECRET', $clientSecret, 'chaine', 0, '', $conf->entity);
+		setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
 	}
-} elseif ($action == 'specimen' && $tmpobjectkey) {
-	$modele = GETPOST('module', 'alpha');
-
-	$className = $myTmpObjects[$tmpobjectkey]['class'];
-	$tmpobject = new $className($db);
-	'@phan-var-force MyObject $tmpobject';
-	$tmpobject->initAsSpecimen();
-
-	// Search template files
-	$file = '';
-	$className = '';
-	$dirmodels = array_merge(array('/'), (array) $conf->modules_parts['models']);
-	foreach ($dirmodels as $reldir) {
-		$file = dol_buildpath($reldir . "core/modules/hubspot/doc/pdf_" . $modele . "_" . strtolower($tmpobjectkey) . ".modules.php", 0);
-		if (file_exists($file)) {
-			$className = "pdf_" . $modele . "_" . strtolower($tmpobjectkey);
-			break;
-		}
-	}
-
-	if ($className !== '') {
-		require_once $file;
-
-		$module = new $className($db);
-		'@phan-var-force ModelePDFMyObject $module';
-
-		'@phan-var-force ModelePDFMyObject $module';
-
-		if ($module->write_file($tmpobject, $langs) > 0) {
-			header("Location: " . DOL_URL_ROOT . "/document.php?modulepart=hubspot-" . strtolower($tmpobjectkey) . "&file=SPECIMEN.pdf");
-			return;
-		} else {
-			setEventMessages($module->error, null, 'errors');
-			dol_syslog($module->error, LOG_ERR);
-		}
-	} else {
-		setEventMessages($langs->trans("ErrorModuleNotFound"), null, 'errors');
-		dol_syslog($langs->trans("ErrorModuleNotFound"), LOG_ERR);
-	}
-} elseif ($action == 'setmod') {
-	// TODO Check if numbering module chosen can be activated by calling method canBeActivated
-	if (!empty($tmpobjectkey)) {
-		$constforval = 'HUBSPOT_' . strtoupper($tmpobjectkey) . "_ADDON";
-		dolibarr_set_const($db, $constforval, $value, 'chaine', 0, '', $conf->entity);
-	}
-} elseif ($action == 'set') {
-	// Activate a model
-	$ret = addDocumentModel($value, $type, $label, $scandir);
-} elseif ($action == 'del') {
-	$ret = delDocumentModel($value, $type);
-	if ($ret > 0) {
-		if (!empty($tmpobjectkey)) {
-			$constforval = 'HUBSPOT_' . strtoupper($tmpobjectkey) . '_ADDON_PDF';
-			if (getDolGlobalString($constforval) == "$value") {
-				dolibarr_del_const($db, $constforval, $conf->entity);
-			}
-		}
-	}
-} elseif ($action == 'setdoc') {
-	// Set or unset default model
-	if (!empty($tmpobjectkey)) {
-		$constforval = 'HUBSPOT_' . strtoupper($tmpobjectkey) . '_ADDON_PDF';
-		if (dolibarr_set_const($db, $constforval, $value, 'chaine', 0, '', $conf->entity)) {
-			// The constant that was read before the new set
-			// We therefore requires a variable to have a coherent view
-			$conf->global->{$constforval} = $value;
-		}
-
-		// We disable/enable the document template (into llx_document_model table)
-		$ret = delDocumentModel($value, $type);
-		if ($ret > 0) {
-			$ret = addDocumentModel($value, $type, $label, $scandir);
-		}
-	}
-} elseif ($action == 'unsetdoc') {
-	if (!empty($tmpobjectkey)) {
-		$constforval = 'HUBSPOT_' . strtoupper($tmpobjectkey) . '_ADDON_PDF';
-		dolibarr_del_const($db, $constforval, $conf->entity);
-	}
-} elseif ($action == 'sync') {
-	if (true) {
-		setEventMessages($langs->trans("Synced"), null, 'mesgs');
-	} else {
-		setEventMessages($langs->trans("Error"), null, 'errors');
-	}
+	$action = 'edit';
 }
 
-$action = 'edit';
+if ($action === 'save_sync_settings') {
+	$syncContacts   = GETPOST('HUBSPOT_SYNC_CONTACTS', 'alpha');
+	$syncCompanies  = GETPOST('HUBSPOT_SYNC_COMPANIES', 'alpha');
+	$syncProducts   = GETPOST('HUBSPOT_SYNC_PRODUCTS', 'alpha');
+	$syncProjects   = GETPOST('HUBSPOT_SYNC_PROJECTS', 'alpha');
+	$syncActivities = GETPOST('HUBSPOT_SYNC_ACTIVITIES', 'alpha');
+	$syncKey        = GETPOST('HUBSPOT_SYNCKEY', 'alpha');
 
+	$validModes = array('0', 'tohubspot', 'todolibarr', 'bidirectional');
+
+	if (!in_array($syncContacts, $validModes)) {
+		$syncContacts = '0';
+	}
+	if (!in_array($syncCompanies, $validModes)) {
+		$syncCompanies = '0';
+	}
+	if (!in_array($syncProducts, $validModes)) {
+		$syncProducts = '0';
+	}
+	if (!in_array($syncProjects, $validModes)) {
+		$syncProjects = '0';
+	}
+	if (!in_array($syncActivities, $validModes)) {
+		$syncActivities = '0';
+	}
+
+	dolibarr_set_const($db, 'HUBSPOT_SYNC_CONTACTS', $syncContacts, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'HUBSPOT_SYNC_COMPANIES', $syncCompanies, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'HUBSPOT_SYNC_PRODUCTS', $syncProducts, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'HUBSPOT_SYNC_PROJECTS', $syncProjects, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'HUBSPOT_SYNC_ACTIVITIES', $syncActivities, 'chaine', 0, '', $conf->entity);
+
+	if (!empty($syncKey)) {
+		dolibarr_set_const($db, 'HUBSPOT_SYNCKEY', $syncKey, 'chaine', 0, '', $conf->entity);
+	}
+
+	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
+	$action = 'edit';
+}
+
+if ($action === 'disconnect') {
+	dolibarr_del_const($db, 'HUBSPOT_ACCESS_TOKEN', $conf->entity);
+	dolibarr_del_const($db, 'HUBSPOT_REFRESH_TOKEN', $conf->entity);
+	dolibarr_del_const($db, 'HUBSPOT_ACCESS_TOKEN_EXPIRY', $conf->entity);
+	setEventMessages($langs->trans('HubSpotDisconnected'), null, 'mesgs');
+	$isConnected = false;
+	$action      = 'edit';
+}
+
+if ($action === 'sync_to_hubspot') {
+	if (!$isConnected) {
+		setEventMessages($langs->trans('HubSpotNotConnected'), null, 'errors');
+	} else {
+		$hubspotApi = new HubspotApi($db, $conf);
+
+		$contactsCreated  = 0;
+		$contactsUpdated  = 0;
+		$contactsErrors   = 0;
+		$companiesCreated = 0;
+		$companiesUpdated = 0;
+		$companiesErrors  = 0;
+		$productsCreated  = 0;
+		$productsUpdated  = 0;
+		$productsErrors   = 0;
+
+		// --- Sync contacts Dolibarr → HubSpot ---
+		$syncContacts = getDolGlobalString('HUBSPOT_SYNC_CONTACTS');
+		if ($syncContacts === 'tohubspot' || $syncContacts === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
+			$sql    = "SELECT rowid FROM ".$db->prefix()."socpeople WHERE entity = ".((int) $conf->entity);
+			$resql  = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$contact = new Contact($db);
+					if ($contact->fetch($obj->rowid) < 0) {
+						$contactsErrors++;
+						continue;
+					}
+					$props = array(
+						'firstname' => $contact->firstname ?? '',
+						'lastname'  => $contact->lastname ?? '',
+					);
+					if (!empty($contact->email)) {
+						$props['email'] = $contact->email;
+					}
+					if (!empty($contact->phone_pro)) {
+						$props['phone'] = $contact->phone_pro;
+					} elseif (!empty($contact->phone_mobile)) {
+						$props['phone'] = $contact->phone_mobile;
+					}
+					if (!empty($contact->poste)) {
+						$props['jobtitle'] = $contact->poste;
+					}
+
+					$hubspotId = $hubspotApi->getMapping('contact', $contact->id, 'contact');
+					if ($hubspotId) {
+						$res = $hubspotApi->updateContact($hubspotId, $props);
+						if ($res) {
+							$contactsUpdated++;
+						} else {
+							$contactsErrors++;
+						}
+					} else {
+						$res = $hubspotApi->createContact($props);
+						if ($res && !empty($res['id'])) {
+							$hubspotApi->saveMapping('contact', $contact->id, 'contact', $res['id']);
+							$contactsCreated++;
+						} else {
+							$contactsErrors++;
+						}
+					}
+				}
+				$db->free($resql);
+			}
+		}
+
+		// --- Sync contacts HubSpot → Dolibarr ---
+		if ($syncContacts === 'todolibarr' || $syncContacts === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
+			$hsContacts = $hubspotApi->listContacts();
+			if ($hsContacts === false) {
+				$contactsErrors++;
+				setEventMessages($langs->trans('HubSpotSyncErrorContacts').': '.$hubspotApi->error, null, 'errors');
+			} else {
+				foreach ($hsContacts as $hsContact) {
+					$hsId    = $hsContact['id'];
+					$hsProps = $hsContact['properties'] ?? array();
+
+					// Resolve linked Dolibarr thirdparty from HubSpot associations
+					$socid = 0;
+					$hsCompanyIds = $hubspotApi->getContactAssociatedCompanies($hsId);
+					if (!empty($hsCompanyIds)) {
+						// Use the first associated company
+						$doliSocId = $hubspotApi->getMappingByHubspotId($hsCompanyIds[0], 'thirdparty', 'company');
+						if ($doliSocId) {
+							$socid = $doliSocId;
+						}
+					}
+
+					$doliId = $hubspotApi->getMappingByHubspotId($hsId, 'contact', 'contact');
+					if ($doliId) {
+						// Contact already exists → update
+						$contact = new Contact($db);
+						if ($contact->fetch($doliId) > 0) {
+							$contact->firstname = $hsProps['firstname'] ?? $contact->firstname;
+							$contact->lastname  = $hsProps['lastname']  ?? $contact->lastname;
+							if (!empty($hsProps['email'])) {
+								$contact->email = $hsProps['email'];
+							}
+							if (!empty($hsProps['phone'])) {
+								$contact->phone_pro = $hsProps['phone'];
+							}
+							if (!empty($hsProps['jobtitle'])) {
+								$contact->poste = $hsProps['jobtitle'];
+							}
+							// Update thirdparty link if found and not already set
+							if ($socid > 0 && empty($contact->socid)) {
+								$contact->socid = $socid;
+							}
+							if ($contact->update($contact->id, $user) >= 0) {
+								$contactsUpdated++;
+							} else {
+								$contactsErrors++;
+							}
+						}
+					} else {
+						// New contact → create in Dolibarr
+						$contact            = new Contact($db);
+						$contact->entity    = $conf->entity;
+						$contact->firstname = $hsProps['firstname'] ?? '';
+						$contact->lastname  = $hsProps['lastname']  ?? '';
+						if (!empty($hsProps['email'])) {
+							$contact->email = $hsProps['email'];
+						}
+						if (!empty($hsProps['phone'])) {
+							$contact->phone_pro = $hsProps['phone'];
+						}
+						if (!empty($hsProps['jobtitle'])) {
+							$contact->poste = $hsProps['jobtitle'];
+						}
+						// Link to thirdparty if found
+						if ($socid > 0) {
+							$contact->socid = $socid;
+						}
+						$newId = $contact->create($user);
+						if ($newId > 0) {
+							$hubspotApi->saveMapping('contact', $newId, 'contact', $hsId);
+							$contactsCreated++;
+						} else {
+							$contactsErrors++;
+						}
+					}
+				}
+			}
+		}
+
+		// --- Sync companies (third parties) Dolibarr → HubSpot ---
+		$syncCompanies = getDolGlobalString('HUBSPOT_SYNC_COMPANIES');
+		if ($syncCompanies === 'tohubspot' || $syncCompanies === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
+			$sql   = "SELECT rowid FROM ".$db->prefix()."societe WHERE entity = ".((int) $conf->entity);
+			$resql = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$societe = new Societe($db);
+					if ($societe->fetch($obj->rowid) < 0) {
+						$companiesErrors++;
+						continue;
+					}
+					$props = array('name' => $societe->name ?? '');
+					if (!empty($societe->phone)) {
+						$props['phone'] = $societe->phone;
+					}
+					if (!empty($societe->address)) {
+						$props['address'] = $societe->address;
+					}
+					if (!empty($societe->town)) {
+						$props['city'] = $societe->town;
+					}
+					if (!empty($societe->zip)) {
+						$props['zip'] = $societe->zip;
+					}
+					if (!empty($societe->url)) {
+						$props['website'] = $societe->url;
+					}
+
+					$hubspotId = $hubspotApi->getMapping('thirdparty', $societe->id, 'company');
+					if ($hubspotId) {
+						$res = $hubspotApi->updateCompany($hubspotId, $props);
+						if ($res) {
+							$companiesUpdated++;
+						} else {
+							$companiesErrors++;
+						}
+					} else {
+						$res = $hubspotApi->createCompany($props);
+						if ($res && !empty($res['id'])) {
+							$hubspotApi->saveMapping('thirdparty', $societe->id, 'company', $res['id']);
+							$companiesCreated++;
+						} else {
+							$companiesErrors++;
+						}
+					}
+				}
+				$db->free($resql);
+			}
+		}
+
+		// --- Sync companies HubSpot → Dolibarr ---
+		if ($syncCompanies === 'todolibarr' || $syncCompanies === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
+			$hsCompanies = $hubspotApi->listCompanies();
+			if ($hsCompanies === false) {
+				$companiesErrors++;
+				setEventMessages($langs->trans('HubSpotSyncErrorCompanies').': '.$hubspotApi->error, null, 'errors');
+			} else {
+				foreach ($hsCompanies as $hsCompany) {
+					$hsId    = $hsCompany['id'];
+					$hsProps = $hsCompany['properties'] ?? array();
+
+					$doliId = $hubspotApi->getMappingByHubspotId($hsId, 'thirdparty', 'company');
+					if ($doliId) {
+						// Company already exists → update
+						$societe = new Societe($db);
+						if ($societe->fetch($doliId) > 0) {
+							if (!empty($hsProps['name'])) {
+								$societe->name = $hsProps['name'];
+							}
+							if (!empty($hsProps['phone'])) {
+								$societe->phone = $hsProps['phone'];
+							}
+							if (!empty($hsProps['address'])) {
+								$societe->address = $hsProps['address'];
+							}
+							if (!empty($hsProps['city'])) {
+								$societe->town = $hsProps['city'];
+							}
+							if (!empty($hsProps['zip'])) {
+								$societe->zip = $hsProps['zip'];
+							}
+							if (!empty($hsProps['website'])) {
+								$societe->url = $hsProps['website'];
+							}
+							if ($societe->update($societe->id, $user) >= 0) {
+								$companiesUpdated++;
+							} else {
+								$companiesErrors++;
+							}
+						}
+					} else {
+						// New company → create in Dolibarr
+						$societe          = new Societe($db);
+						$societe->entity  = $conf->entity;
+						$societe->name    = $hsProps['name'] ?? '';
+						if (!empty($hsProps['phone'])) {
+							$societe->phone = $hsProps['phone'];
+						}
+						if (!empty($hsProps['address'])) {
+							$societe->address = $hsProps['address'];
+						}
+						if (!empty($hsProps['city'])) {
+							$societe->town = $hsProps['city'];
+						}
+						if (!empty($hsProps['zip'])) {
+							$societe->zip = $hsProps['zip'];
+						}
+						if (!empty($hsProps['website'])) {
+							$societe->url = $hsProps['website'];
+						}
+						$newId = $societe->create($user);
+						if ($newId > 0) {
+							$hubspotApi->saveMapping('thirdparty', $newId, 'company', $hsId);
+							$companiesCreated++;
+						} else {
+							$companiesErrors++;
+						}
+					}
+				}
+			}
+		}
+
+		// --- Sync products ---
+		$syncProducts = getDolGlobalString('HUBSPOT_SYNC_PRODUCTS');
+		if ($syncProducts === 'tohubspot' || $syncProducts === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+			$sql   = "SELECT rowid FROM ".$db->prefix()."product WHERE entity = ".((int) $conf->entity);
+			$resql = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$product = new Product($db);
+					if ($product->fetch($obj->rowid) < 0) {
+						$productsErrors++;
+						continue;
+					}
+					$props = array('name' => $product->label ?? $product->ref ?? '');
+					if (!empty($product->description)) {
+						$props['description'] = $product->description;
+					}
+					if (isset($product->price)) {
+						$props['price'] = (string) $product->price;
+					}
+					if (!empty($product->ref)) {
+						$props['hs_sku'] = $product->ref;
+					}
+
+					$hubspotId = $hubspotApi->getMapping('product', $product->id, 'product');
+					if ($hubspotId) {
+						$res = $hubspotApi->updateProduct($hubspotId, $props);
+						if ($res) {
+							$productsUpdated++;
+						} else {
+							$productsErrors++;
+						}
+					} else {
+						$res = $hubspotApi->createProduct($props);
+						if ($res && !empty($res['id'])) {
+							$hubspotApi->saveMapping('product', $product->id, 'product', $res['id']);
+							$productsCreated++;
+						} else {
+							$productsErrors++;
+						}
+					}
+				}
+				$db->free($resql);
+			}
+		}
+
+		// --- Sync projects Dolibarr → HubSpot (deals) ---
+		$projectsCreated = 0;
+		$projectsUpdated = 0;
+		$projectsErrors  = 0;
+		$syncProjects = getDolGlobalString('HUBSPOT_SYNC_PROJECTS');
+		if ($syncProjects === 'tohubspot' || $syncProjects === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
+			$sql   = "SELECT rowid FROM ".$db->prefix()."projet WHERE entity = ".((int) $conf->entity);
+			$resql = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$project = new Project($db);
+					if ($project->fetch($obj->rowid) < 0) {
+						$projectsErrors++;
+						continue;
+					}
+					$props = array('dealname' => $project->title ?? $project->ref ?? '');
+					if (!empty($project->description)) {
+						$props['description'] = $project->description;
+					}
+					if (!empty($project->budget_amount)) {
+						$props['amount'] = (string) $project->budget_amount;
+					}
+					if (!empty($project->date_end)) {
+						$props['closedate'] = (string) ($project->date_end * 1000);
+					}
+					$statusMap = array(0 => 'appointmentscheduled', 1 => 'qualifiedtobuy', 2 => 'closedwon');
+					$props['dealstage'] = $statusMap[(int) ($project->statut ?? 0)] ?? 'appointmentscheduled';
+
+					$hubspotId = $hubspotApi->getMapping('project', $project->id, 'deal');
+					if ($hubspotId) {
+						$res = $hubspotApi->updateDeal($hubspotId, $props);
+						if ($res) {
+							$projectsUpdated++;
+						} else {
+							$projectsErrors++;
+						}
+					} else {
+						$res = $hubspotApi->createDeal($props);
+						if ($res && !empty($res['id'])) {
+							$hubspotApi->saveMapping('project', $project->id, 'deal', $res['id']);
+							$projectsCreated++;
+						} else {
+							$projectsErrors++;
+						}
+					}
+				}
+				$db->free($resql);
+			}
+		}
+
+		// --- Sync deals HubSpot → Dolibarr (projects) ---
+		if ($syncProjects === 'todolibarr' || $syncProjects === 'bidirectional') {
+			require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
+			$hsDeals = $hubspotApi->listDeals();
+			if ($hsDeals === false) {
+				$projectsErrors++;
+				setEventMessages($langs->trans('HubSpotSyncErrorDeals').': '.$hubspotApi->error, null, 'errors');
+			} else {
+				foreach ($hsDeals as $hsDeal) {
+					$hsId    = $hsDeal['id'];
+					$hsProps = $hsDeal['properties'] ?? array();
+
+					$doliId = $hubspotApi->getMappingByHubspotId($hsId, 'project', 'deal');
+					if ($doliId) {
+						// Project already exists → update
+						$project = new Project($db);
+						if ($project->fetch($doliId) > 0) {
+							if (!empty($hsProps['dealname'])) {
+								$project->title = $hsProps['dealname'];
+							}
+							if (!empty($hsProps['description'])) {
+								$project->description = $hsProps['description'];
+							}
+							if (!empty($hsProps['amount'])) {
+								$project->budget_amount = (float) $hsProps['amount'];
+							}
+							if (!empty($hsProps['closedate'])) {
+								$project->date_end = (int) round((float) $hsProps['closedate'] / 1000);
+							}
+							if ($project->update($user) >= 0) {
+								$projectsUpdated++;
+							} else {
+								$projectsErrors++;
+							}
+						}
+					} else {
+						// New deal → create project in Dolibarr
+						$project                = new Project($db);
+						$project->entity        = $conf->entity;
+						$project->ref           = 'HS-'.$hsId;
+						$project->title         = $hsProps['dealname'] ?? ('Deal '.$hsId);
+						$project->description   = $hsProps['description'] ?? '';
+						$project->budget_amount = isset($hsProps['amount']) ? (float) $hsProps['amount'] : 0;
+						$project->statut        = 1;
+						if (!empty($hsProps['closedate'])) {
+							$project->date_end = (int) round((float) $hsProps['closedate'] / 1000);
+						}
+						$newId = $project->create($user);
+						if ($newId > 0) {
+							$hubspotApi->saveMapping('project', $newId, 'deal', $hsId);
+							$projectsCreated++;
+						} else {
+							$projectsErrors++;
+						}
+					}
+				}
+			}
+		}
+
+		// Show results
+		$hasErrors = ($contactsErrors + $companiesErrors + $productsErrors + $projectsErrors) > 0;
+
+		if ($syncContacts !== '0') {
+			setEventMessages(sprintf($langs->trans('HubSpotManualSyncContactsResult'), $contactsCreated, $contactsUpdated, $contactsErrors), null, $contactsErrors ? 'warnings' : 'mesgs');
+		}
+		if ($syncCompanies !== '0') {
+			setEventMessages(sprintf($langs->trans('HubSpotManualSyncCompaniesResult'), $companiesCreated, $companiesUpdated, $companiesErrors), null, $companiesErrors ? 'warnings' : 'mesgs');
+		}
+		if ($syncProducts !== '0') {
+			setEventMessages(sprintf($langs->trans('HubSpotManualSyncProductsResult'), $productsCreated, $productsUpdated, $productsErrors), null, $productsErrors ? 'warnings' : 'mesgs');
+		}
+		if ($syncProjects !== '0') {
+			setEventMessages(sprintf($langs->trans('HubSpotManualSyncProjectsResult'), $projectsCreated, $projectsUpdated, $projectsErrors), null, $projectsErrors ? 'warnings' : 'mesgs');
+		}
+
+		if (!$hasErrors) {
+			setEventMessages($langs->trans('HubSpotSyncSuccess'), null, 'mesgs');
+		} else {
+			setEventMessages($langs->trans('HubSpotSyncPartial'), null, 'warnings');
+		}
+	}
+	$action = 'edit';
+}
+
+// Re-check connection status after actions
+$isConnected = !empty(getDolGlobalString('HUBSPOT_REFRESH_TOKEN'));
+
+$action = 'edit';
 
 /*
  * View
@@ -328,304 +631,273 @@ $action = 'edit';
 $form = new Form($db);
 
 $help_url = '';
-$title = "HubSpotSetup";
+$title    = 'HubSpotSetup';
 
 llxHeader('', $langs->trans($title), $help_url, '', 0, 0, '', '', '', 'mod-hubspot page-admin');
 
 // Subheader
-$linkback = '<a href="' . ($backtopage ? $backtopage : DOL_URL_ROOT . '/admin/modules.php?restore_lastsearch_values=1') . '">' . $langs->trans("BackToModuleList") . '</a>';
+$linkback = '<a href="'.($backtopage ? $backtopage : DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1').'">'.img_picto($langs->trans("BackToModuleList"), 'back', 'class="pictofixedwidth"').'<span class="hideonsmartphone">'.$langs->trans("BackToModuleList").'</span></a>';
 
 print load_fiche_titre($langs->trans($title), $linkback, 'title_setup');
 
 // Configuration header
 $head = hubspotAdminPrepareHead();
-print dol_get_fiche_head($head, 'settings', $langs->trans($title), -1, "hubspot@hubspot");
+print dol_get_fiche_head($head, 'settings', $langs->trans($title), -1, 'hubspot@hubspot');
 
-// Setup page goes here
-echo '<span class="opacitymedium">' . $langs->trans("HubSpotSetupPage") . '</span><br><br>';
+print '<span class="opacitymedium">'.$langs->trans('HubSpotSetupPage').'</span><br><br>';
 
+// =============================================================================
+// SECTION 1: App credentials
+// =============================================================================
+print load_fiche_titre($langs->trans('HubSpotApp'), '', '');
+print '<form method="post" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="action" value="save_credentials">';
 
-/*if ($action == 'edit') {
- print $formSetup->generateOutput(true);
- print '<br>';
- } elseif (!empty($formSetup->items)) {
- print $formSetup->generateOutput();
- print '<div class="tabsAction">';
- print '<a class="butAction" href="'.$_SERVER["PHP_SELF"].'?action=edit&token='.newToken().'">'.$langs->trans("Modify").'</a>';
- print '</div>';
- }
- */
-if (!empty($formSetup->items)) {
-	print $formSetup->generateOutput(true);
-	print '<br>';
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>'.$langs->trans('Parameter').'</td>';
+print '<td>'.$langs->trans('Value').'</td>';
+print '</tr>';
+
+// Client ID
+print '<tr class="oddeven">';
+print '<td>';
+print $langs->trans('HUBSPOT_CLIENTID');
+print $form->textwithpicto('', $langs->trans('HUBSPOT_CLIENTIDTooltip'), 1, 'help');
+print '</td>';
+print '<td>';
+print '<input type="text" name="HUBSPOT_CLIENTID" class="minwidth500" value="'.dol_escape_htmltag(getDolGlobalString('HUBSPOT_CLIENTID')).'" placeholder="'.$langs->trans('HUBSPOT_CLIENTIDPlaceholder').'">';
+print '</td>';
+print '</tr>';
+
+// Client Secret
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HUBSPOT_CLIENTSECRET').'</td>';
+print '<td>';
+print '<input type="password" name="HUBSPOT_CLIENTSECRET" class="minwidth500" value="'.dol_escape_htmltag(getDolGlobalString('HUBSPOT_CLIENTSECRET')).'" placeholder="'.$langs->trans('HUBSPOT_CLIENTSECRETPlaceholder').'" autocomplete="new-password">';
+print '</td>';
+print '</tr>';
+
+// OAuth redirect URI
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HubSpotRedirectUri').'</td>';
+print '<td>';
+print '<input type="text" class="minwidth500" value="'.dol_escape_htmltag($oauthCallbackUrl).'" readonly onclick="this.select()">';
+print '<br><span class="opacitymedium small">'.$langs->trans('HubSpotRedirectUriHelp').'</span>';
+print '</td>';
+print '</tr>';
+
+print '</table>';
+print '<div class="tabsAction">';
+print '<input type="submit" class="butAction" value="'.$langs->trans('Save').'">';
+print '</div>';
+print '</form>';
+
+// =============================================================================
+// SECTION 2: OAuth connection status
+// =============================================================================
+print load_fiche_titre($langs->trans('HubSpotConnection'), '', '');
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>'.$langs->trans('Status').'</td>';
+print '<td>'.$langs->trans('Action').'</td>';
+print '</tr>';
+
+print '<tr class="oddeven">';
+print '<td>';
+if ($isConnected) {
+	print img_picto($langs->trans('Connected'), 'statut4', 'class="paddingright"');
+	print '<span class="badge badge-status4 badge-status">'.$langs->trans('HubSpotConnected').'</span>';
+} else {
+	print img_picto($langs->trans('NotConnected'), 'statut5', 'class="paddingright"');
+	print '<span class="badge badge-status8 badge-status">'.$langs->trans('HubSpotNotConnected').'</span>';
+}
+print '</td>';
+print '<td>';
+
+$hasCredentials = getDolGlobalString('HUBSPOT_CLIENTID') && getDolGlobalString('HUBSPOT_CLIENTSECRET');
+
+if ($isConnected) {
+	// Disconnect button
+	print '<a href="'.$_SERVER['PHP_SELF'].'?action=disconnect&token='.newToken().'" class="butActionDelete">';
+	print img_picto('', 'delete', 'class="paddingright"').$langs->trans('HubSpotDisconnect');
+	print '</a>';
+} elseif ($hasCredentials) {
+	// Connect button — redirects to OAuth callback which starts the flow
+	print '<a href="'.$oauthCallbackUrl.'?token='.newToken().'" class="butAction">';
+	print img_picto('', 'lock', 'class="paddingright"').$langs->trans('HubSpotConnect');
+	print '</a>';
+} else {
+	print '<span class="opacitymedium">'.$langs->trans('HubSpotSaveCredentialsFirst').'</span>';
 }
 
+print '</td>';
+print '</tr>';
+print '</table>';
+print '<br>';
 
-foreach ($myTmpObjects as $myTmpObjectKey => $myTmpObjectArray) {
-	if (!empty($myTmpObjectArray['includerefgeneration'])) {
-		/*
-		 * Orders Numbering model
-		 */
-		$setupnotempty++;
+// =============================================================================
+// SECTION 3: Synchronization settings
+// =============================================================================
+$syncOptions = array(
+	'0'             => $langs->trans('DISABLED'),
+	'tohubspot'     => $langs->trans('FROM_DOLIBARR_TO_HUBSPOT'),
+	'todolibarr'    => $langs->trans('FROM_HUBSPOT_TO_DOLIBARR'),
+	'bidirectional' => $langs->trans('BIDIRECTIONAL'),
+);
 
-		print load_fiche_titre($langs->trans("NumberingModules", $myTmpObjectArray['label']), '', '');
+print load_fiche_titre($langs->trans('HubSpotSyncSettings'), '', '');
+print '<form method="post" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="action" value="save_sync_settings">';
 
-		print '<table class="noborder centpercent">';
-		print '<tr class="liste_titre">';
-		print '<td>' . $langs->trans("Name") . '</td>';
-		print '<td>' . $langs->trans("Description") . '</td>';
-		print '<td class="nowrap">' . $langs->trans("Example") . '</td>';
-		print '<td class="center" width="60">' . $langs->trans("Status") . '</td>';
-		print '<td class="center" width="16">' . $langs->trans("ShortInfo") . '</td>';
-		print '</tr>' . "\n";
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>'.$langs->trans('Parameter').'</td>';
+print '<td>'.$langs->trans('Value').'</td>';
+print '</tr>';
 
-		clearstatcache();
-
-		foreach ($dirmodels as $reldir) {
-			$dir = dol_buildpath($reldir . "core/modules/" . $moduledir);
-
-			if (is_dir($dir)) {
-				$handle = opendir($dir);
-				if (is_resource($handle)) {
-					while (($file = readdir($handle)) !== false) {
-						if (strpos($file, 'mod_' . strtolower($myTmpObjectKey) . '_') === 0 && substr($file, dol_strlen($file) - 3, 3) == 'php') {
-							$file = substr($file, 0, dol_strlen($file) - 4);
-
-							require_once $dir . '/' . $file . '.php';
-
-							$module = new $file($db);
-							'@phan-var-force ModeleNumRefMyObject $module';
-
-							// Show modules according to features level
-							if ($module->version == 'development' && getDolGlobalInt('MAIN_FEATURES_LEVEL') < 2) {
-								continue;
-							}
-							if ($module->version == 'experimental' && getDolGlobalInt('MAIN_FEATURES_LEVEL') < 1) {
-								continue;
-							}
-
-							if ($module->isEnabled()) {
-								dol_include_once('/' . $moduledir . '/class/' . strtolower($myTmpObjectKey) . '.class.php');
-
-								print '<tr class="oddeven"><td>' . $module->getName($langs) . "</td><td>\n";
-								print $module->info($langs);
-								print '</td>';
-
-								// Show example of numbering model
-								print '<td class="nowrap">';
-								$tmp = $module->getExample();
-								if (preg_match('/^Error/', $tmp)) {
-									$langs->load("errors");
-									print '<div class="error">' . $langs->trans($tmp) . '</div>';
-								} elseif ($tmp == 'NotConfigured') {
-									print $langs->trans($tmp);
-								} else {
-									print $tmp;
-								}
-								print '</td>' . "\n";
-
-								print '<td class="center">';
-								$constforvar = 'HUBSPOT_' . strtoupper($myTmpObjectKey) . '_ADDON';
-								if (getDolGlobalString($constforvar) == $file) {
-									print img_picto($langs->trans("Activated"), 'switch_on');
-								} else {
-									print '<a href="' . $_SERVER["PHP_SELF"] . '?action=setmod&token=' . newToken() . '&object=' . strtolower($myTmpObjectKey) . '&value=' . urlencode($file) . '">';
-									print img_picto($langs->trans("Disabled"), 'switch_off');
-									print '</a>';
-								}
-								print '</td>';
-
-								$className = $myTmpObjectArray['class'];
-								$mytmpinstance = new $className($db);
-								'@phan-var-force MyObject $mytmpinstance';
-								$mytmpinstance->initAsSpecimen();
-
-								// Info
-								$htmltooltip = '';
-								$htmltooltip .= '' . $langs->trans("Version") . ': <b>' . $module->getVersion() . '</b><br>';
-
-								$nextval = $module->getNextValue($mytmpinstance);
-								if ("$nextval" != $langs->trans("NotAvailable")) {  // Keep " on nextval
-									$htmltooltip .= '' . $langs->trans("NextValue") . ': ';
-									if ($nextval) {
-										if (preg_match('/^Error/', $nextval) || $nextval == 'NotConfigured') {
-											$nextval = $langs->trans($nextval);
-										}
-										$htmltooltip .= $nextval . '<br>';
-									} else {
-										$htmltooltip .= $langs->trans($module->error) . '<br>';
-									}
-								}
-
-								print '<td class="center">';
-								print $form->textwithpicto('', $htmltooltip, 1, 0);
-								print '</td>';
-
-								print "</tr>\n";
-							}
-						}
-					}
-					closedir($handle);
-				}
-			}
-		}
-		print "</table><br>\n";
-	}
-
-	if (!empty($myTmpObjectArray['includedocgeneration'])) {
-		/*
-		 * Document templates generators
-		 */
-		$setupnotempty++;
-		$type = strtolower($myTmpObjectKey);
-
-		print load_fiche_titre($langs->trans("DocumentModules", $myTmpObjectKey), '', '');
-
-		// Load array def with activated templates
-		$def = array();
-		$sql = "SELECT nom";
-		$sql .= " FROM " . MAIN_DB_PREFIX . "document_model";
-		$sql .= " WHERE type = '" . $db->escape($type) . "'";
-		$sql .= " AND entity = " . $conf->entity;
-		$resql = $db->query($sql);
-		if ($resql) {
-			$i = 0;
-			$num_rows = $db->num_rows($resql);
-			while ($i < $num_rows) {
-				$array = $db->fetch_array($resql);
-				array_push($def, $array[0]);
-				$i++;
-			}
-		} else {
-			dol_print_error($db);
-		}
-
-		print '<table class="noborder centpercent">' . "\n";
-		print '<tr class="liste_titre">' . "\n";
-		print '<td>' . $langs->trans("Name") . '</td>';
-		print '<td>' . $langs->trans("Description") . '</td>';
-		print '<td class="center" width="60">' . $langs->trans("Status") . "</td>\n";
-		print '<td class="center" width="60">' . $langs->trans("Default") . "</td>\n";
-		print '<td class="center" width="38">' . $langs->trans("ShortInfo") . '</td>';
-		print '<td class="center" width="38">' . $langs->trans("Preview") . '</td>';
-		print "</tr>\n";
-
-		clearstatcache();
-
-		foreach ($dirmodels as $reldir) {
-			foreach (array('', '/doc') as $valdir) {
-				$realpath = $reldir . "core/modules/" . $moduledir . $valdir;
-				$dir = dol_buildpath($realpath);
-
-				if (is_dir($dir)) {
-					$handle = opendir($dir);
-					if (is_resource($handle)) {
-						$filelist = array();
-						while (($file = readdir($handle)) !== false) {
-							$filelist[] = $file;
-						}
-						closedir($handle);
-						arsort($filelist);
-
-						foreach ($filelist as $file) {
-							if (preg_match('/\.modules\.php$/i', $file) && preg_match('/^(pdf_|doc_)/', $file)) {
-								if (file_exists($dir . '/' . $file)) {
-									$name = substr($file, 4, dol_strlen($file) - 16);
-									$className = substr($file, 0, dol_strlen($file) - 12);
-
-									require_once $dir . '/' . $file;
-									$module = new $className($db);
-									'@phan-var-force ModelePDFMyObject $module';
-
-									$modulequalified = 1;
-									if ($module->version == 'development' && getDolGlobalInt('MAIN_FEATURES_LEVEL') < 2) {
-										$modulequalified = 0;
-									}
-									if ($module->version == 'experimental' && getDolGlobalInt('MAIN_FEATURES_LEVEL') < 1) {
-										$modulequalified = 0;
-									}
-
-									if ($modulequalified) {
-										print '<tr class="oddeven"><td width="100">';
-										print(empty($module->name) ? $name : $module->name);
-										print "</td><td>\n";
-										if (method_exists($module, 'info')) {
-											print $module->info($langs);  // @phan-suppress-current-line PhanUndeclaredMethod
-										} else {
-											print $module->description;
-										}
-										print '</td>';
-
-										// Active
-										if (in_array($name, $def)) {
-											print '<td class="center">' . "\n";
-											print '<a href="' . $_SERVER["PHP_SELF"] . '?action=del&token=' . newToken() . '&value=' . urlencode($name) . '">';
-											print img_picto($langs->trans("Enabled"), 'switch_on');
-											print '</a>';
-											print '</td>';
-										} else {
-											print '<td class="center">' . "\n";
-											print '<a href="' . $_SERVER["PHP_SELF"] . '?action=set&token=' . newToken() . '&value=' . urlencode($name) . '&scan_dir=' . urlencode($module->scandir) . '&label=' . urlencode($module->name) . '">' . img_picto($langs->trans("Disabled"), 'switch_off') . '</a>';
-											print "</td>";
-										}
-
-										// Default
-										print '<td class="center">';
-										$constforvar = 'HUBSPOT_' . strtoupper($myTmpObjectKey) . '_ADDON_PDF';
-										if (getDolGlobalString($constforvar) == $name) {
-											//print img_picto($langs->trans("Default"), 'on');
-											// Even if choice is the default value, we allow to disable it. Replace this with previous line if you need to disable unset
-											print '<a href="' . $_SERVER["PHP_SELF"] . '?action=unsetdoc&token=' . newToken() . '&object=' . urlencode(strtolower($myTmpObjectKey)) . '&value=' . urlencode($name) . '&scan_dir=' . urlencode($module->scandir) . '&label=' . urlencode($module->name) . '&amp;type=' . urlencode($type) . '" alt="' . $langs->trans("Disable") . '">' . img_picto($langs->trans("Enabled"), 'on') . '</a>';
-										} else {
-											print '<a href="' . $_SERVER["PHP_SELF"] . '?action=setdoc&token=' . newToken() . '&object=' . urlencode(strtolower($myTmpObjectKey)) . '&value=' . urlencode($name) . '&scan_dir=' . urlencode($module->scandir) . '&label=' . urlencode($module->name) . '" alt="' . $langs->trans("Default") . '">' . img_picto($langs->trans("Disabled"), 'off') . '</a>';
-										}
-										print '</td>';
-
-										// Info
-										$htmltooltip = '' . $langs->trans("Name") . ': ' . $module->name;
-										$htmltooltip .= '<br>' . $langs->trans("Type") . ': ' . ($module->type ? $module->type : $langs->trans("Unknown"));
-										if ($module->type == 'pdf') {
-											$htmltooltip .= '<br>' . $langs->trans("Width") . '/' . $langs->trans("Height") . ': ' . $module->page_largeur . '/' . $module->page_hauteur;
-										}
-										$htmltooltip .= '<br>' . $langs->trans("Path") . ': ' . preg_replace('/^\//', '', $realpath) . '/' . $file;
-
-										$htmltooltip .= '<br><br><u>' . $langs->trans("FeaturesSupported") . ':</u>';
-										$htmltooltip .= '<br>' . $langs->trans("Logo") . ': ' . yn($module->option_logo, 1, 1);
-										$htmltooltip .= '<br>' . $langs->trans("MultiLanguage") . ': ' . yn($module->option_multilang, 1, 1);
-
-										print '<td class="center">';
-										print $form->textwithpicto('', $htmltooltip, 1, 0);
-										print '</td>';
-
-										// Preview
-										print '<td class="center">';
-										if ($module->type == 'pdf') {
-											$newname = preg_replace('/_' . preg_quote(strtolower($myTmpObjectKey), '/') . '/', '', $name);
-											print '<a href="' . $_SERVER["PHP_SELF"] . '?action=specimen&module=' . urlencode($newname) . '&object=' . urlencode($myTmpObjectKey) . '">' . img_object($langs->trans("Preview"), 'pdf') . '</a>';
-										} else {
-											print img_object($langs->transnoentitiesnoconv("PreviewNotAvailable"), 'generic');
-										}
-										print '</td>';
-
-										print "</tr>\n";
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-
-		print '</table>';
-	}
+// HUBSPOT_SYNC_CONTACTS
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HUBSPOT_SYNC_CONTACTS').'</td>';
+print '<td>';
+print '<select name="HUBSPOT_SYNC_CONTACTS" class="minwidth200">';
+$currentContacts = getDolGlobalString('HUBSPOT_SYNC_CONTACTS', '0');
+foreach ($syncOptions as $val => $label) {
+	$sel = ($currentContacts === (string) $val) ? ' selected' : '';
+	print '<option value="'.dol_escape_htmltag($val).'"'.$sel.'>'.dol_escape_htmltag($label).'</option>';
 }
+print '</select>';
+print '</td>';
+print '</tr>';
 
-if (empty($setupnotempty)) {
-	print '<br>' . $langs->trans("NothingToSetup");
+// HUBSPOT_SYNC_COMPANIES
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HUBSPOT_SYNC_COMPANIES').'</td>';
+print '<td>';
+print '<select name="HUBSPOT_SYNC_COMPANIES" class="minwidth200">';
+$currentCompanies = getDolGlobalString('HUBSPOT_SYNC_COMPANIES', '0');
+foreach ($syncOptions as $val => $label) {
+	$sel = ($currentCompanies === (string) $val) ? ' selected' : '';
+	print '<option value="'.dol_escape_htmltag($val).'"'.$sel.'>'.dol_escape_htmltag($label).'</option>';
 }
+print '</select>';
+print '</td>';
+print '</tr>';
 
-print '<a href="?action=sync" class="button">Lancer une synchronisation</a>';
+// HUBSPOT_SYNC_PRODUCTS
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HUBSPOT_SYNC_PRODUCTS').'</td>';
+print '<td>';
+print '<select name="HUBSPOT_SYNC_PRODUCTS" class="minwidth200">';
+$currentProducts = getDolGlobalString('HUBSPOT_SYNC_PRODUCTS', '0');
+foreach ($syncOptions as $val => $label) {
+	$sel = ($currentProducts === (string) $val) ? ' selected' : '';
+	print '<option value="'.dol_escape_htmltag($val).'"'.$sel.'>'.dol_escape_htmltag($label).'</option>';
+}
+print '</select>';
+print '</td>';
+print '</tr>';
+
+// HUBSPOT_SYNC_PROJECTS
+print '<tr class="oddeven">';
+print '<td>';
+print $langs->trans('HUBSPOT_SYNC_PROJECTS');
+print $form->textwithpicto('', $langs->trans('HUBSPOT_SYNCPROJECTSTooltip'), 1, 'help');
+print '</td>';
+print '<td>';
+print '<select name="HUBSPOT_SYNC_PROJECTS" class="minwidth200">';
+$currentProjects = getDolGlobalString('HUBSPOT_SYNC_PROJECTS', '0');
+foreach ($syncOptions as $val => $label) {
+	$sel = ($currentProjects === (string) $val) ? ' selected' : '';
+	print '<option value="'.dol_escape_htmltag($val).'"'.$sel.'>'.dol_escape_htmltag($label).'</option>';
+}
+print '</select>';
+print '</td>';
+print '</tr>';
+
+// HUBSPOT_SYNC_ACTIVITIES
+print '<tr class="oddeven">';
+print '<td>';
+print $langs->trans('HUBSPOT_SYNC_ACTIVITIES');
+print $form->textwithpicto('', $langs->trans('HUBSPOT_SYNCACTIVITIESTooltip'), 1, 'help');
+print '</td>';
+print '<td>';
+print '<select name="HUBSPOT_SYNC_ACTIVITIES" class="minwidth200">';
+$currentActivities = getDolGlobalString('HUBSPOT_SYNC_ACTIVITIES', '0');
+foreach ($syncOptions as $val => $label) {
+	$sel = ($currentActivities === (string) $val) ? ' selected' : '';
+	print '<option value="'.dol_escape_htmltag($val).'"'.$sel.'>'.dol_escape_htmltag($label).'</option>';
+}
+print '</select>';
+print '</td>';
+print '</tr>';
+
+// HUBSPOT_SYNCKEY
+print '<tr class="oddeven">';
+print '<td>';
+print $langs->trans('HUBSPOT_SYNCKEY');
+print $form->textwithpicto('', $langs->trans('HUBSPOT_SYNCKEYTooltip'), 1, 'help');
+print '</td>';
+print '<td>';
+print '<input type="password" name="HUBSPOT_SYNCKEY" class="minwidth300" value="'.dol_escape_htmltag(getDolGlobalString('HUBSPOT_SYNCKEY')).'" autocomplete="new-password">';
+print '</td>';
+print '</tr>';
+
+print '</table>';
+print '<div class="tabsAction">';
+print '<input type="submit" class="butAction" value="'.$langs->trans('Save').'">';
+print '</div>';
+print '</form>';
+
+// =============================================================================
+// SECTION 4: Webhook URL information
+// =============================================================================
+print load_fiche_titre($langs->trans('HubSpotWebhookUrl'), '', '');
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>'.$langs->trans('Parameter').'</td>';
+print '<td>'.$langs->trans('Value').'</td>';
+print '</tr>';
+
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('HubSpotWebhookUrl').'</td>';
+print '<td>';
+print '<input type="text" class="minwidth500" value="'.dol_escape_htmltag($webhookUrl).'" readonly onclick="this.select()">';
+print '<br><span class="opacitymedium small">'.$langs->trans('HubSpotWebhookUrlHelp').'</span>';
+print '</td>';
+print '</tr>';
+print '</table>';
+print '<br>';
+
+// =============================================================================
+// SECTION 5: Manual synchronization Dolibarr → HubSpot
+// =============================================================================
+print load_fiche_titre($langs->trans('HubSpotManualSync'), '', '');
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>'.$langs->trans('Description').'</td>';
+print '<td>'.$langs->trans('Action').'</td>';
+print '</tr>';
+
+print '<tr class="oddeven">';
+print '<td>';
+print $langs->trans('HubSpotManualSyncDesc');
+print '</td>';
+print '<td>';
+if ($isConnected) {
+	print '<a href="'.$_SERVER['PHP_SELF'].'?action=sync_to_hubspot&token='.newToken().'" class="butAction">';
+	print img_picto('', 'reload', 'class="paddingright"').$langs->trans('HubSpotManualSyncButton');
+	print '</a>';
+} else {
+	print '<span class="opacitymedium">'.$langs->trans('HubSpotSaveCredentialsFirst').'</span>';
+}
+print '</td>';
+print '</tr>';
+
+print '</table>';
+print '<br>';
 
 // Page end
 print dol_get_fiche_end();
